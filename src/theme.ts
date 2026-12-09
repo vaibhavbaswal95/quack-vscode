@@ -3,19 +3,55 @@
  *
  * VS Code hovers are sanitized Markdown: CSS like backdrop-filter is stripped,
  * and inline `style` may only set color, background-color, display:inline-block
- * and border-radius. So the "glass" look is built from:
- *  - a header drawn as an SVG data-URI image (blurred colour blobs behind a
- *    frosted, translucent pane with a light border), and
- *  - translucent pill labels using 8-digit hex colours (#RRGGBBAA).
+ * and border-radius (colours as hex or var(--vscode-*)). So the look is built from:
+ *  - a slim header drawn as an SVG data-URI image: a faint frosted pane with a
+ *    gradient hairline, tuned separately for dark and light themes, and
+ *  - small, quiet section labels in one accent colour.
  * Older VS Code versions that strip these styles still show readable text.
  */
 
 export type BannerVariant = "explain" | "warning";
 
-const PALETTE = {
-  explain: ["#6366F1", "#A855F7", "#06B6D4"],
-  warning: ["#F59E0B", "#EF4444", "#F97316"],
-} as const;
+export interface Palette {
+  /** Pane fill colour and opacity. */
+  pane: string;
+  paneOpacity: number;
+  /** Hairline / icon gradient stops. */
+  accentFrom: string;
+  accentTo: string;
+  /** Small caps "FUNCTION EXPLAINER". */
+  eyebrow: string;
+  /** Function name. */
+  title: string;
+  /** Section label colour in the body. */
+  label: string;
+  /** Side-effects label colour. */
+  caution: string;
+}
+
+export const DARK: Palette = {
+  pane: "#FFFFFF",
+  paneOpacity: 0.045,
+  accentFrom: "#818CF8",
+  accentTo: "#22D3EE",
+  eyebrow: "#8B93A7",
+  title: "#E6E8EE",
+  label: "#A5B4FC",
+  caution: "#FBBF24",
+};
+
+export const LIGHT: Palette = {
+  pane: "#0F172A",
+  paneOpacity: 0.035,
+  accentFrom: "#6366F1",
+  accentTo: "#0891B2",
+  eyebrow: "#6B7280",
+  title: "#1F2937",
+  label: "#4F46E5",
+  caution: "#B45309",
+};
+
+const WARNING_ACCENT = { accentFrom: "#F59E0B", accentTo: "#EF4444" };
 
 function xml(s: string): string {
   return s.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!);
@@ -25,71 +61,67 @@ function truncate(s: string, max: number): string {
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
-/** Frosted-glass header as an <img> tag. */
-export function banner(title: string, subtitle: string, variant: BannerVariant = "explain"): string {
-  const [a, b, c] = PALETTE[variant];
-  const w = 440;
-  const h = 58;
+/** Slim frosted header as an <img> tag. */
+export function banner(title: string, p: Palette, variant: BannerVariant = "explain"): string {
+  const { accentFrom, accentTo } = variant === "warning" ? WARNING_ACCENT : p;
+  const w = 420;
+  const h = 40;
+  const mono = variant === "explain";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
 <defs>
-  <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
-  <linearGradient id="pane" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
-    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/>
+  <linearGradient id="hair" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="${accentFrom}" stop-opacity="0.9"/>
+    <stop offset="0.55" stop-color="${accentTo}" stop-opacity="0.55"/>
+    <stop offset="1" stop-color="${accentTo}" stop-opacity="0"/>
   </linearGradient>
-  <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/>
-    <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.15"/>
-    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.5"/>
+  <linearGradient id="pane" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="${p.pane}" stop-opacity="${p.paneOpacity * 1.6}"/>
+    <stop offset="1" stop-color="${p.pane}" stop-opacity="0"/>
   </linearGradient>
-  <clipPath id="r"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="12"/></clipPath>
+  <linearGradient id="icon" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="${accentFrom}"/>
+    <stop offset="1" stop-color="${accentTo}"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="${accentFrom}" stop-opacity="0.35"/>
+    <stop offset="1" stop-color="${accentFrom}" stop-opacity="0"/>
+  </radialGradient>
 </defs>
-<g clip-path="url(#r)">
-  <rect width="${w}" height="${h}" fill="${a}" opacity="0.82"/>
-  <g filter="url(#blur)">
-    <circle cx="40" cy="10" r="46" fill="${a}"/>
-    <circle cx="210" cy="64" r="52" fill="${b}"/>
-    <circle cx="400" cy="6" r="48" fill="${c}"/>
-  </g>
-  <rect width="${w}" height="${h}" fill="url(#pane)"/>
-  <rect x="0" y="0" width="${w}" height="1.5" fill="#FFFFFF" opacity="0.6"/>
-</g>
-<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="12" fill="none" stroke="url(#edge)" stroke-width="1.5"/>
-<g font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Ubuntu, sans-serif" fill="#FFFFFF">
-  <circle cx="30" cy="29" r="14" fill="#FFFFFF" fill-opacity="0.22" stroke="#FFFFFF" stroke-opacity="0.6"/>
-  <path d="M30 20 L32.2 26.8 L39 29 L32.2 31.2 L30 38 L27.8 31.2 L21 29 L27.8 26.8 Z" fill="#FFFFFF"/>
-  <text x="54" y="25" font-size="10.5" font-weight="600" letter-spacing="1.6" fill-opacity="0.85">${xml(truncate(subtitle.toUpperCase(), 48))}</text>
-  <text x="54" y="44" font-size="16" font-weight="700"${variant === "explain" ? ' font-family="Cascadia Code, SF Mono, Menlo, Consolas, monospace"' : ""}>${xml(truncate(title, 38))}</text>
-</g>
+<rect x="0" y="0" width="${w}" height="${h - 1}" rx="6" fill="url(#pane)"/>
+<circle cx="17" cy="19" r="15" fill="url(#glow)"/>
+<path d="M17 10.5 L18.9 17.1 L25.5 19 L18.9 20.9 L17 27.5 L15.1 20.9 L8.5 19 L15.1 17.1 Z" fill="url(#icon)"/>
+<text x="34" y="15" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Ubuntu, sans-serif" font-size="8.5" font-weight="600" letter-spacing="1.8" fill="${p.eyebrow}">FUNCTION EXPLAINER</text>
+<text x="34" y="31" font-size="13.5" font-weight="600" fill="${p.title}" font-family="${mono ? "Cascadia Code, SF Mono, Menlo, Consolas, monospace" : "Segoe UI, -apple-system, BlinkMacSystemFont, Ubuntu, sans-serif"}">${xml(truncate(title, 46))}</text>
+<rect x="0" y="${h - 1}" width="${w}" height="1" fill="url(#hair)"/>
 </svg>`;
   const uri = "data:image/svg+xml;base64," + Buffer.from(svg, "utf8").toString("base64");
   return `<img src="${uri}" width="${w}" height="${h}" alt="Function Explainer: ${xml(title)}">`;
 }
 
-/** Translucent rounded label. Colour is 6-digit hex; alpha is added here. */
-export function pill(text: string, hex: string, alpha = "D9"): string {
-  return `<span style="color:#FFFFFF;background-color:${hex}${alpha};display:inline-block;border-radius:6px;">&nbsp;${text}&nbsp;</span>`;
+function label(text: string, colour: string): string {
+  return `<small><span style="color:${colour};"><b>${text.toUpperCase()}</b></span></small>`;
 }
 
-const SECTIONS: [RegExp, string, string][] = [
-  [/^\s*\*\*What it does:?\*\*:?/im, "What it does", "#6366F1"],
-  [/^\s*\*\*Inputs:?\*\*:?/im, "Inputs", "#A855F7"],
-  [/^\s*\*\*Returns:?\*\*:?/im, "Returns", "#0891B2"],
-  [/^\s*\*\*Side effects:?\*\*:?/im, "Side effects", "#D97706"],
+const SECTIONS: [RegExp, string, "label" | "caution"][] = [
+  [/^[ \t]*\*\*What it does:?\*\*:?[ \t]*/im, "What it does", "label"],
+  [/^[ \t]*\*\*Inputs:?\*\*:?[ \t]*/im, "Inputs", "label"],
+  [/^[ \t]*\*\*Returns:?\*\*:?[ \t]*/im, "Returns", "label"],
+  [/^[ \t]*\*\*Side effects:?\*\*:?[ \t]*/im, "Side effects", "caution"],
 ];
 
-/** Swap the model's bold section labels for coloured pills. Unknown text is left alone. */
-export function decorateSections(markdown: string): string {
+/**
+ * Swap the model's bold section labels for small accent labels on their own
+ * line, with the section's text underneath. Unknown text is left alone.
+ */
+export function decorateSections(markdown: string, p: Palette): string {
   let out = markdown;
-  for (const [re, label, colour] of SECTIONS) {
-    out = out.replace(re, (m) => {
-      const lead = /^\s*/.exec(m)?.[0] ?? "";
-      return `${lead}${pill(label, colour)}&nbsp;`;
-    });
+  for (const [re, name, key] of SECTIONS) {
+    out = out.replace(re, () => `${label(name, p[key])}  \n`);
   }
   return out;
 }
 
-export function brandTag(): string {
-  return pill("✦ Function Explainer", "#6366F1", "99");
+/** Quiet footer line. Links keep VS Code's own link colour. */
+export function footer(parts: string[]): string {
+  return `<small><span style="color:var(--vscode-descriptionForeground);">✦ Function Explainer · ${parts.join(" · ")}</span></small>`;
 }

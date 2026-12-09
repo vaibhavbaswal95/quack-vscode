@@ -17,20 +17,27 @@ export interface ExplainerSettings {
 /** Thrown when there are no credentials, so the UI can offer to set a key. */
 export class MissingKeyError extends Error {}
 
-const SYSTEM_PROMPT = `You explain code to a developer who is reading it in their editor. They selected a function and want to know, at a glance, what it does with its inputs.
+/** Bump when the prompt changes so old cached explanations are not reused. */
+const PROMPT_VERSION = "2";
 
-Reply in Markdown that fits in a small hover popup, using exactly this shape:
+const SYSTEM_PROMPT = `You explain code to a developer who is reading it in their editor. They selected a function and want to know, at a glance, what it does with its inputs. The answer appears in a small hover popup, so brevity matters more than completeness.
 
-**What it does:** one plain sentence.
+Reply in Markdown with exactly this shape:
+
+**What it does:** one short sentence, at most 15 words.
 
 **Inputs**
-- \`param\`: what the function does with it (how it is read, changed, validated or passed on). One line each. Write "None" if there are no parameters. Mention implicit inputs such as \`self\`/\`this\` fields, globals or closures only when the function actually uses them.
+- \`name\`: what happens to it, in at most 12 words.
 
-**Returns:** what comes back and when, including early returns or thrown errors. Write "Nothing" if it returns nothing.
+**Returns:** one short sentence, at most 20 words. Name the shape, not every field.
 
-**Side effects:** only include this line if the function mutates its arguments, writes to state, does I/O, or calls the network.
+**Side effects:** one short sentence. Only include this section if the function mutates its arguments, writes to shared state, does I/O, or calls the network.
 
-Keep the whole answer under 120 words. Use simple words. Do not repeat the code, do not add a title, and do not suggest improvements. If something depends on code you cannot see, say so briefly rather than guessing.`;
+Rules:
+- List each parameter once. If there are no parameters, list the implicit inputs the function actually reads (such as \`this\`/\`self\` fields, module constants, globals or closures) instead, or write "None" if there are none. Never write "None" and then list items.
+- Keep the whole answer under 70 words.
+- Plain words. No headings, no code blocks, no restating the code, no suggestions.
+- If something depends on code you cannot see, say so in a few words rather than guessing.`;
 
 export class Explainer {
   private client: Anthropic | undefined;
@@ -46,7 +53,7 @@ export class Explainer {
     // Whitespace-only edits shouldn't bust the cache.
     const normalized = req.code.replace(/\s+/g, " ").trim();
     return createHash("sha256")
-      .update(`${settings.model}\u0000${req.language}\u0000${normalized}`)
+      .update(`${PROMPT_VERSION}\u0000${settings.model}\u0000${req.language}\u0000${normalized}`)
       .digest("hex");
   }
 

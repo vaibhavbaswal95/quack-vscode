@@ -10,7 +10,7 @@ Works in **Python, JavaScript and TypeScript** (including JSX/TSX).
 2. Select a function, or just its name (at the definition or at a call site), and hover over the selection.
 3. Or put the cursor anywhere in a function and press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> (<kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> on macOS), or right-click and pick **Explain Function at Cursor**.
 
-The popup has a frosted-glass header and coloured labels, so you can tell it apart from VS Code's own hovers. Switch to a plain look with `functionExplainer.style: "plain"`.
+The popup has a slim frosted header with the ✦ Function Explainer mark and small accent labels, adapted to light and dark themes, so you can tell it apart from VS Code's own hovers. Switch to a plain look with `functionExplainer.style: "plain"`.
 
 ![Popup preview](images/popup-preview.png)
 
@@ -40,7 +40,7 @@ The text reads like this:
 | `functionExplainer.effort` | `low` | Effort level. `low` is fastest; raise it for trickier code. |
 | `functionExplainer.maxTokens` | `4000` | Max tokens per explanation. |
 | `functionExplainer.maxFunctionChars` | `30000` | Longer functions are not sent. |
-| `functionExplainer.style` | `glass` | `glass`: frosted header and coloured labels. `plain`: looks like VS Code's own hovers. |
+| `functionExplainer.style` | `glass` | `glass`: slim frosted header and accent labels. `plain`: looks like VS Code's own hovers. |
 | `functionExplainer.enabled` | `true` | Turn hover explanations off without uninstalling. |
 | `functionExplainer.apiKey` | empty | Plain-text key. Prefer the Set API Key command. |
 

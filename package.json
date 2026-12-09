@@ -2,7 +2,7 @@
   "name": "function-explainer",
   "displayName": "Function Explainer",
   "description": "Select a function and hover it to get a quick, plain-language explanation of what it does with its inputs, written by Claude.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "vaibhavbaswal95",
   "license": "MIT",
   "engines": {
@@ -127,6 +127,19 @@
           "type": "string",
           "default": "",
           "markdownDescription": "Anthropic API key. Prefer the **Function Explainer: Set Anthropic API Key** command, which keeps the key in secret storage. If both are empty, `ANTHROPIC_API_KEY` from the environment is used."
+        },
+        "functionExplainer.style": {
+          "type": "string",
+          "enum": [
+            "glass",
+            "plain"
+          ],
+          "default": "glass",
+          "enumDescriptions": [
+            "Frosted-glass header and coloured section labels.",
+            "Plain text, matching VS Code's own hovers."
+          ],
+          "description": "How the explanation popup looks."
         }
       }
     }

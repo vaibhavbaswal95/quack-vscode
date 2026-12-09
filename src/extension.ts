@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import Anthropic from "@anthropic-ai/sdk";
 import { Explainer, ExplanationCache, ExplainerSettings, ExplainRequest, MissingKeyError } from "./explainer";
+import { banner, brandTag, decorateSections } from "./theme";
 import {
   findEnclosingFunction,
   guessName,
@@ -179,11 +180,15 @@ class ExplainHoverProvider implements vscode.HoverProvider {
 
   private render(target: Target, text: string, s: ExplainerSettings, cached: boolean): vscode.MarkdownString {
     const refreshArgs = encodeURIComponent(JSON.stringify([this.explainer.cacheKey(target, s)]));
-    const m = md(
-      `$(sparkle) **${esc(target.name)}**\n\n---\n\n${text}\n\n---\n\n` +
-        `<small>${esc(s.model)}${cached ? " · cached" : ""} · ` +
-        `[Refresh](command:functionExplainer.refresh?${refreshArgs} "Ask again")</small>`,
-    );
+    const footer =
+      `${esc(s.model)}${cached ? " · cached" : ""} · ` +
+      `[Refresh](command:functionExplainer.refresh?${refreshArgs} "Ask again")`;
+    const m = glass()
+      ? md(
+          `${banner(target.name + "()", "Function Explainer")}\n\n${decorateSections(text)}\n\n---\n\n` +
+            `${brandTag()} <small>${footer}</small>`,
+        )
+      : md(`$(sparkle) **${esc(target.name)}**\n\n---\n\n${text}\n\n---\n\n<small>Function Explainer · ${footer}</small>`);
     m.isTrusted = { enabledCommands: ["functionExplainer.refresh", "functionExplainer.setApiKey"] };
     return m;
   }
@@ -206,7 +211,9 @@ class ExplainHoverProvider implements vscode.HoverProvider {
       body = `Could not explain this function: ${esc(err instanceof Error ? err.message : String(err))}`;
     }
     output.appendLine(`[error] ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
-    const m = md(`$(warning) ${body}`);
+    const m = glass()
+      ? md(`${banner("Couldn't explain this", "Function Explainer", "warning")}\n\n${body}`)
+      : md(`$(warning) **Function Explainer:** ${body}`);
     m.isTrusted = { enabledCommands: ["functionExplainer.setApiKey"] };
     return m;
   }
@@ -326,6 +333,10 @@ function hoverRange(doc: vscode.TextDocument, pos: vscode.Position, target: Targ
   const sel = vscode.window.visibleTextEditors.find((e) => e.document === doc)?.selection;
   if (sel && !sel.isEmpty && sel.contains(pos)) return sel;
   return doc.getWordRangeAtPosition(pos) ?? (target.uri.toString() === doc.uri.toString() ? target.range : undefined);
+}
+
+function glass(): boolean {
+  return config().get<string>("style", "glass") === "glass";
 }
 
 function md(s: string): vscode.MarkdownString {

@@ -237,7 +237,8 @@ class ExplainHoverProvider implements vscode.HoverProvider {
   private render(target: Target, result: ExplainResult, s: ExplainerSettings, cached: boolean): vscode.MarkdownString {
     const refreshArgs = encodeURIComponent(JSON.stringify([this.explainer.cacheKey(target, s)]));
     const stats = usageParts(result, s, cached);
-    const refresh = `[Refresh](command:functionExplainer.refresh?${refreshArgs} "Ask Claude again")`;
+    // The footer is an HTML block, where Markdown links aren't parsed, so use an <a> tag.
+    const refresh = `<a href="command:functionExplainer.refresh?${refreshArgs}" title="Ask Claude again">Refresh</a>`;
     const text = result.text;
     const m = glass()
       ? md(`${banner(target.name + "()", palette())}\n\n${decorateSections(text, palette())}\n\n${footer([...stats, refresh])}`)
@@ -397,7 +398,7 @@ function hoverRange(doc: vscode.TextDocument, pos: vscode.Position, target: Targ
  */
 function usageParts(result: ExplainResult, s: ExplainerSettings, cached: boolean): string[] {
   const u = result.usage;
-  const parts = [esc(shortModelName(u?.model ?? s.model))];
+  const parts = [html(shortModelName(u?.model ?? s.model))];
   if (cached) parts.push("cached");
   if (!u) return parts;
   const inTokens = u.inputTokens + u.cacheReadTokens + u.cacheWriteTokens;
@@ -421,6 +422,11 @@ function md(s: string): vscode.MarkdownString {
   const m = new vscode.MarkdownString(s, true);
   m.supportHtml = true;
   return m;
+}
+
+/** Escape text placed inside raw HTML (Markdown backslash escapes don't apply there). */
+function html(s: string): string {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 
 function esc(s: string): string {

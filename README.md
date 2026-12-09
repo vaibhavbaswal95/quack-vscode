@@ -14,15 +14,17 @@ The popup has a slim frosted header with the ✦ Function Explainer mark and sma
 
 ![Popup preview](images/popup-preview.png)
 
-The text reads like this:
+The text reads like a teammate explaining the code:
 
-> **What it does:** Reads a text file and returns its contents, or `None` if it doesn't exist.
+> **What it does:** Grabs the next few jobs that are ready and reserves them for this worker, so no one else picks them up.
 >
-> **Inputs**
-> - `path`: checked for existence, then opened.
-> - `mode`: passed to `open()`; defaults to read mode.
+> **You give it**
+> - `topics`: which kinds of jobs to pick up.
+> - `limit`: how many to grab at most (10 if you leave it out).
 >
-> **Returns:** the file's text, or `None` when the path is missing.
+> **You get back:** the jobs it reserved, oldest first, ready to work on.
+>
+> **Heads up:** marks those rows as running in the `task_queue` table.
 
 ## How it finds the function
 

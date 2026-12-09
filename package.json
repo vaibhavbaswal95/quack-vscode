@@ -2,7 +2,7 @@
   "name": "function-explainer",
   "displayName": "Function Explainer",
   "description": "Select a function and hover it to get a quick, plain-language explanation of what it does with its inputs, written by Claude.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "publisher": "vaibhavbaswal95",
   "license": "MIT",
   "engines": {

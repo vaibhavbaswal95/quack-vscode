@@ -32,3 +32,10 @@ test("banner is a data-URI image with escaped, truncated title", () => {
   assert.ok(svg.includes("…"));
   assert.ok(!/alt="[^"]*<script>/.test(html));
 });
+
+test("friendly labels become small labels; heads up uses the caution colour", () => {
+  const out = decorateSections("**What it does:** grabs jobs.\n\n**You give it**\n- `limit`: how many\n\n**You get back:** the jobs.\n\n**Heads up:** writes to the DB.", DARK);
+  for (const l of ["WHAT IT DOES", "YOU GIVE IT", "YOU GET BACK", "HEADS UP"]) assert.ok(out.includes(l), l);
+  assert.ok(out.includes(`color:${DARK.caution};"><b>HEADS UP`));
+  assert.ok(!out.includes("**"));
+});

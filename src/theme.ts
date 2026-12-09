@@ -104,6 +104,10 @@ function label(text: string, colour: string): string {
 
 const SECTIONS: [RegExp, string, "label" | "caution"][] = [
   [/^[ \t]*\*\*What it does:?\*\*:?[ \t]*/im, "What it does", "label"],
+  [/^[ \t]*\*\*You give it:?\*\*:?[ \t]*/im, "You give it", "label"],
+  [/^[ \t]*\*\*You get back:?\*\*:?[ \t]*/im, "You get back", "label"],
+  [/^[ \t]*\*\*Heads up:?\*\*:?[ \t]*/im, "Heads up", "caution"],
+  // Labels used by earlier prompt versions.
   [/^[ \t]*\*\*Inputs:?\*\*:?[ \t]*/im, "Inputs", "label"],
   [/^[ \t]*\*\*Returns:?\*\*:?[ \t]*/im, "Returns", "label"],
   [/^[ \t]*\*\*Side effects:?\*\*:?[ \t]*/im, "Side effects", "caution"],

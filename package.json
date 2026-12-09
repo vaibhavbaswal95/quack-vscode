@@ -2,7 +2,7 @@
   "name": "function-explainer",
   "displayName": "Quack: your nerdy code buddy",
   "description": "Select a function and hover it. Quack, a friendly nerdy colleague powered by Claude, tells you in plain words what it does with its inputs.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "publisher": "vaibhavbaswal95",
   "license": "MIT",
   "engines": {

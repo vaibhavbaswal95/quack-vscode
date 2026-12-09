@@ -49,5 +49,5 @@ test("Quack labels, including the optional aside", () => {
 test("header says Quack and includes the duck", () => {
   const svg = Buffer.from(/base64,([^"]+)/.exec(banner("claimTasks()", DARK))![1], "base64").toString();
   assert.ok(svg.includes("QUACK EXPLAINS"));
-  assert.ok(svg.includes("duckHead"));
+  assert.ok(svg.includes("hdrHead"));
 });

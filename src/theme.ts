@@ -84,7 +84,7 @@ export function banner(title: string, p: Palette, variant: BannerVariant = "expl
   </linearGradient>
 </defs>
 <rect x="0" y="0" width="${w}" height="${h - 1}" rx="6" fill="url(#pane)"/>
-${duck(4, 6, 28)}
+${duck(5, 6, 29, "hdr")}
 <text x="40" y="15" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Ubuntu, sans-serif" font-size="8.5" font-weight="600" letter-spacing="1.8" fill="${p.eyebrow}">${variant === "warning" ? "QUACK HIT A SNAG" : "QUACK EXPLAINS"}</text>
 <text x="40" y="31" font-size="13.5" font-weight="600" fill="${p.title}" font-family="${mono ? "Cascadia Code, SF Mono, Menlo, Consolas, monospace" : "Segoe UI, -apple-system, BlinkMacSystemFont, Ubuntu, sans-serif"}">${xml(truncate(title, 46))}</text>
 <rect x="0" y="${h - 1}" width="${w}" height="1" fill="url(#hair)"/>
@@ -94,42 +94,61 @@ ${duck(4, 6, 28)}
 }
 
 /**
- * Quack's avatar: a round yellow duck head with nerd glasses, drawn in a
- * 32x32 box and placed at (x, y) scaled to `size`.
+ * Quack's face: a round yellow duck looking at you through nerd glasses,
+ * drawn in a 64x64 box and placed at (x, y) scaled to `size`.
+ * `id` keeps gradient ids unique when several are on one page.
  */
-export function duck(x: number, y: number, size: number): string {
-  const k = size / 32;
+export function duck(x: number, y: number, size: number, id = "q"): string {
+  const k = size / 64;
   return `<g transform="translate(${x} ${y}) scale(${k})">
   <defs>
-    <radialGradient id="duckHead" cx="0.38" cy="0.32" r="0.75">
-      <stop offset="0" stop-color="#FFE47A"/>
-      <stop offset="1" stop-color="#F5B82E"/>
+    <radialGradient id="${id}Head" cx="0.36" cy="0.3" r="0.78">
+      <stop offset="0" stop-color="#FFE98A"/>
+      <stop offset="0.7" stop-color="#FFCB3D"/>
+      <stop offset="1" stop-color="#F2A91E"/>
     </radialGradient>
+    <linearGradient id="${id}Lens" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.12"/>
+    </linearGradient>
   </defs>
-  <path d="M14 3.2c1.6-1.6 4-1.4 4.6.4-1.5-.4-2.8 0-3.6 1.1z" fill="#F5B82E"/>
-  <circle cx="14" cy="17" r="12.5" fill="url(#duckHead)"/>
-  <path d="M23.6 18.2c3.8-.9 7 .1 7.6 1.6.5 1.4-2.3 3.2-6.3 3.4-1.6.1-2.6-.6-2.9-1.7z" fill="#F97316"/>
-  <path d="M22.4 21c2.4.7 5.2.6 7.4-.4" stroke="#C2410C" stroke-width="0.8" fill="none" stroke-linecap="round"/>
-  <g fill="#FFFFFF" fill-opacity="0.35" stroke="#1F2937" stroke-width="1.5">
-    <circle cx="9.6" cy="14.6" r="4"/>
-    <circle cx="19.4" cy="14.6" r="4"/>
+  <path d="M29 4.5c2.6-4 8.4-3.8 9.6.2-3.2-1.3-6.1-.6-7.9 1.6z" fill="#F2A91E"/>
+  <circle cx="32" cy="34" r="28" fill="url(#${id}Head)"/>
+  <ellipse cx="24" cy="18" rx="9" ry="5" fill="#FFFFFF" opacity="0.28" transform="rotate(-22 24 18)"/>
+  <ellipse cx="11.5" cy="43" rx="4.2" ry="2.4" fill="#FB923C" opacity="0.5"/>
+  <ellipse cx="52.5" cy="43" rx="4.2" ry="2.4" fill="#FB923C" opacity="0.5"/>
+  <path d="M20 45.5c3.5-3 20.5-3 24 0-1 4.6-6.2 7.5-12 7.5S21 50.1 20 45.5z" fill="#F97316"/>
+  <path d="M21.5 46.2c5.6 2.4 15.4 2.4 21 0" stroke="#C2410C" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+  <g stroke="#1F2937" stroke-width="2.8" fill="url(#${id}Lens)">
+    <circle cx="21.5" cy="32" r="8.6"/>
+    <circle cx="42.5" cy="32" r="8.6"/>
   </g>
-  <path d="M13.6 14.2q1-1 1.9 0" stroke="#1F2937" stroke-width="1.4" fill="none"/>
-  <circle cx="10.2" cy="15" r="1.25" fill="#1F2937"/>
-  <circle cx="20" cy="15" r="1.25" fill="#1F2937"/>
-  <circle cx="10.7" cy="14.5" r="0.4" fill="#FFFFFF"/>
-  <circle cx="20.5" cy="14.5" r="0.4" fill="#FFFFFF"/>
-  <ellipse cx="6.6" cy="20.6" rx="2" ry="1.1" fill="#FB923C" fill-opacity="0.45"/>
+  <path d="M29.6 31.2q2.4-2.4 4.8 0" stroke="#1F2937" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <path d="M12.9 30.5l-3.6-1.4M51.1 30.5l3.6-1.4" stroke="#1F2937" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="22.6" cy="33" r="3.3" fill="#1F2937"/>
+  <circle cx="43.6" cy="33" r="3.3" fill="#1F2937"/>
+  <circle cx="23.8" cy="31.7" r="1.1" fill="#FFFFFF"/>
+  <circle cx="44.8" cy="31.7" r="1.1" fill="#FFFFFF"/>
 </g>`;
 }
 
-/** Standalone duck icon (for the extension's Marketplace icon). */
+/** Marketplace icon: Quack between code brackets on a dark tile. */
 export function duckIconSvg(px = 128): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#312E81"/><stop offset="1" stop-color="#0E7490"/></linearGradient></defs>
-<rect width="${px}" height="${px}" rx="${px * 0.22}" fill="url(#bg)"/>
-<rect x="1" y="1" width="${px - 2}" height="${px - 2}" rx="${px * 0.22}" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2"/>
-${duck(px * 0.14, px * 0.16, px * 0.7)}
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 128 128">
+<defs>
+  <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22243A"/><stop offset="1" stop-color="#0F1017"/></linearGradient>
+  <linearGradient id="br" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A5B4FC"/><stop offset="1" stop-color="#22D3EE"/></linearGradient>
+  <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#818CF8" stop-opacity="0.35"/><stop offset="1" stop-color="#818CF8" stop-opacity="0"/></radialGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.04"/></linearGradient>
+</defs>
+<rect width="128" height="128" rx="28" fill="url(#tile)"/>
+<circle cx="64" cy="66" r="50" fill="url(#halo)"/>
+<g fill="none" stroke="url(#br)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M27 40 L11 64 L27 88"/>
+  <path d="M101 40 L117 64 L101 88"/>
+</g>
+${duck(31, 29, 66, "icon")}
+<rect x="1" y="1" width="126" height="126" rx="27" fill="none" stroke="url(#rim)" stroke-width="2"/>
 </svg>`;
 }
 

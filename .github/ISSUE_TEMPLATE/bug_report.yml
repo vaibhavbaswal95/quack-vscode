@@ -1,0 +1,35 @@
+name: Bug report
+description: Something isn't working the way it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Quack version, VS Code version, and OS
+      placeholder: "Quack 0.6.1, VS Code 1.107, Windows 11"
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options: [Python, JavaScript, TypeScript, Other]
+  - type: textarea
+    id: code
+    attributes:
+      label: A function that shows the problem (optional)
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output channel (optional)
+      description: View → Output → Quack. Please remove anything private.
+      render: text

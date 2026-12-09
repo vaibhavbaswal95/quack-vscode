@@ -1,75 +1,156 @@
-# Quack: your nerdy code buddy
+<p align="center">
+  <img src="images/icon.png" width="112" alt="Quack icon: a duck in nerd glasses between code brackets">
+</p>
 
-<img src="images/icon.png" width="96" align="right" alt="Quack">
+<h1 align="center">Quack</h1>
 
-Quack is the rubber duck on your desk that finally learned to talk. Select a function, hover over the selection, and Quack gives you a short, plain-language explanation of what the function does with its inputs: each parameter, what is returned, and any side effects. Explanations are written by Claude and cached, so the second hover is instant.
+<p align="center">
+  <b>Your nerdy code buddy for VS Code.</b><br>
+  Select a function, hover it, and a friendly duck tells you in plain words what it does with its inputs.
+</p>
 
-Works in **Python, JavaScript and TypeScript** (including JSX/TSX).
+<p align="center">
+  <a href="https://github.com/vaibhavbaswal95/quack-vscode/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/vaibhavbaswal95/quack-vscode?label=release&color=6366F1"></a>
+  <a href="https://github.com/vaibhavbaswal95/quack-vscode/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/vaibhavbaswal95/quack-vscode/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="VS Code 1.90+" src="https://img.shields.io/badge/VS%20Code-1.90%2B-0EA5E9">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-22C55E"></a>
+</p>
 
-## How to use
+---
 
-1. Set your Anthropic API key: run **Quack: Set Anthropic API Key** from the Command Palette. The key is kept in VS Code's secret storage. Alternatively set `ANTHROPIC_API_KEY` in the environment VS Code starts from.
-2. Select a function, or just its name (at the definition or at a call site), and hover over the selection.
-3. Or put the cursor anywhere in a function and press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> (<kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> on macOS), or right-click and pick **Quack: Explain This Function**.
+Quack is the rubber duck on your desk that finally learned to talk. When you land in unfamiliar code, select a function and hover it. Quack reads it and answers the way a helpful colleague would: what it's for, what each input does, what you get back, and anything that might surprise you.
 
-The popup has a slim frosted header with Quack's avatar and small accent labels, adapted to light and dark themes, so you can tell it apart from VS Code's own hovers. Switch to a plain look with `functionExplainer.style: "plain"`.
+<p align="center">
+  <img src="images/popup-preview.png" alt="Quack's hover popup explaining a claimTasks() function, shown in a dark and a light theme">
+</p>
 
-![Popup preview](images/popup-preview.png)
+## Why Quack
 
-It reads like a colleague talking you through the code:
+- **Plain words, not a spec.** Quack says "grabs the next few jobs and reserves them so no one else picks them up", not "atomically claims pending rows".
+- **Right where you're reading.** The explanation appears in the normal hover popup. You don't need to switch to a chat panel or paste code anywhere.
+- **Follows the code.** Select a function call, and Quack explains the function it calls, even when that function lives in another file.
+- **Fast and cheap the second time.** Explanations are cached for each function body, so hovering the same function again is instant and free, even after a restart.
+- **Costs are visible.** Every popup shows the tokens used and the estimated cost, so there are no surprise bills.
 
-> **The gist:** Grabs the next few jobs that are ready and reserves them for this worker, so no other worker picks them up.
->
-> **You hand it**
-> - `topics`: which kinds of jobs to pick up.
-> - `limit`: how many to grab at most (10 if you leave it out).
->
-> **You get back:** the jobs it reserved, oldest first, ready to work on.
->
-> **Watch out:** marks those rows as running in `task_queue`.
->
-> **Quack's take:** `SKIP LOCKED` is doing the heavy lifting here. Neat.
+Works with **Python, JavaScript and TypeScript** (including JSX and TSX).
 
-"Quack's take" only appears when there's a neat trick or a hidden risk worth mentioning. Turn it off with `functionExplainer.asides: false`.
+## Install
 
-## How it finds the function
+Quack isn't on the VS Code Marketplace yet. Install it from a release:
 
-- If the selection contains a whole function, exactly that text is explained.
-- If you selected a name, the extension follows it to its definition (so call sites and imported functions work) using VS Code's language features.
-- Otherwise it explains the innermost function around the selection.
-- For Python without a language server, simple indentation rules are used as a fallback.
+1. Download `function-explainer-<version>.vsix` from the [latest release](https://github.com/vaibhavbaswal95/quack-vscode/releases/latest).
+2. In VS Code, open the Extensions view (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>), click **⋯** at the top, and choose **Install from VSIX…**.
+
+   Or from a terminal:
+
+   ```bash
+   code --install-extension function-explainer-0.6.1.vsix
+   ```
+
+3. Reload the window when VS Code asks.
+
+## Set up your API key
+
+Quack uses Claude through the [Anthropic API](https://console.anthropic.com/), so you need an API key.
+
+1. Open the Command Palette (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>, or <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on macOS).
+2. Run **Quack: Set Anthropic API Key** and paste your key.
+
+The key is stored in VS Code's encrypted secret storage, not in your settings file. If you'd rather not store it there, set `ANTHROPIC_API_KEY` in the environment VS Code starts from and Quack will use that instead.
+
+## Use it
+
+| To… | Do this |
+|---|---|
+| Explain a function | Select the function (or just its name) and hover the selection. |
+| Explain the function your cursor is in | Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> (<kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> on macOS), or right-click and choose **Quack: Explain This Function**. |
+| Explain a function you're calling | Select the call's name and hover it. Quack jumps to the definition. |
+| Ask again | Click **Refresh** at the bottom right of the popup. |
+
+### What you'll see
+
+| Section | What it tells you |
+|---|---|
+| **The gist** | What the function is for, in one or two sentences. |
+| **You hand it** | Each input and what happens to it, including defaults. |
+| **You get back** | What comes back, and when it throws. |
+| **Watch out** | Only shown when the function changes something outside itself, such as a database, a file, the network or its arguments. |
+| **Quack's take** | Occasionally, a one-line aside about a neat trick or a hidden risk. You can turn this off. |
+
+The bottom right shows the model, tokens in and out, and the estimated cost, for example `Opus 5.5 · 897 in · 230 out · $0.0082`. When the answer comes from the cache, it shows `cached` and how much the cache saved.
+
+## Choose a model
+
+Quack uses **Claude Opus 5.5** by default. To change it, pick a model from the **Quack › Model** dropdown in Settings, where each model is listed with its price. Or run **Quack: Choose Model**, which also lists any other models your API key can use.
+
+| Model | Good for | Input / output per 1M tokens |
+|---|---|---|
+| Claude Opus 5.5 (default) | The best explanations | $4 / $20 |
+| Claude Sonnet 5.5 | Strong and faster, about half the cost | $2 / $10 |
+| Claude Haiku 5.5 | Fastest and cheapest, fine for simple code | $0.10 / $0.50 |
+| Claude Fable 5.2 | Anthropic's most capable model, for tricky code | $8 / $40 |
+
+Prices are Anthropic's list prices as of December 2026. Older models are in the dropdown too. A typical explanation uses about 700 to 1,500 tokens in total, which costs well under a cent on Opus 5.5.
 
 ## Settings
 
 | Setting | Default | What it does |
 |---|---|---|
-| `functionExplainer.trigger` | `selection` | `selection`: hover only inside a selection. `functionName`: hover any function name, no selection needed (more API calls). |
-| `functionExplainer.model` | `claude-opus-5-5` | Dropdown of Claude models with prices. **Quack: Choose Model** also lists any other model your key can use. |
-| `functionExplainer.effort` | `low` | Effort level. `low` is fastest; raise it for trickier code. |
-| `functionExplainer.maxTokens` | `4000` | Max tokens per explanation. |
-| `functionExplainer.maxFunctionChars` | `30000` | Longer functions are not sent. |
-| `functionExplainer.style` | `glass` | `glass`: slim frosted header and accent labels. `plain`: looks like VS Code's own hovers. |
-| `functionExplainer.asides` | `true` | Allow an occasional one-line "Quack's take". |
-| `functionExplainer.enabled` | `true` | Turn hover explanations off without uninstalling. |
-| `functionExplainer.apiKey` | empty | Plain-text key. Prefer the Set API Key command. |
+| `functionExplainer.trigger` | `selection` | `selection` explains only when you hover a selection. `functionName` explains whenever you hover any function name (this makes more API calls). |
+| `functionExplainer.model` | `claude-opus-5-5` | Which Claude model to use. |
+| `functionExplainer.effort` | `low` | How hard the model thinks. `low` is fastest. Raise it for gnarly code. |
+| `functionExplainer.asides` | `true` | Allows the occasional "Quack's take". |
+| `functionExplainer.style` | `glass` | `glass` shows Quack's header and labels. `plain` looks like VS Code's own hovers. |
+| `functionExplainer.maxTokens` | `4000` | The longest response allowed. |
+| `functionExplainer.maxFunctionChars` | `30000` | Functions longer than this aren't sent. |
+| `functionExplainer.enabled` | `true` | Turns hover explanations off without uninstalling. |
+| `functionExplainer.apiKey` | empty | A plain-text key. Prefer the **Set Anthropic API Key** command. |
 
-## Usage and cost
+Other commands: **Quack: Forget Cached Explanations** clears the cache.
 
-The bottom right of each popup shows the model, tokens in and out, and the estimated cost of that explanation at list prices. When the answer comes from the local cache it shows **cached** and how much the cache saved. Costs for models outside the built-in list aren't shown.
+## Privacy
 
-## Caching and privacy
+- Quack sends code to the Anthropic API **only when you ask for an explanation**: when you hover a selection, use the shortcut, or click Refresh.
+- It sends only the **selected function's source and its file name**. It never sends the rest of the file or your project.
+- Explanations are cached on your machine in VS Code's extension storage, and up to 500 are kept.
+- Your API key is kept in VS Code's secret storage.
 
-Each explanation is cached by a hash of the model, language and function text (whitespace-only edits don't count as a change). Up to 500 explanations are kept across restarts. Use **Quack: Forget Cached Explanations** to reset, or the **Refresh** link in a popup to ask again.
+Anthropic's handling of API data is described in its [privacy policy](https://www.anthropic.com/legal/privacy).
 
-Only the selected function's source code and file name are sent to the Anthropic API, and only when you trigger an explanation.
+## How it works
 
-## Development
+1. **Find the function.** Quack asks VS Code's language features where the selected name is defined and which function surrounds it. For Python files without a language server, it falls back to simple indentation rules.
+2. **Check the cache.** The cache key is a hash of the model, the prompt version and the function's code, with whitespace normalised so reformatting doesn't count as a change.
+3. **Ask Claude.** Quack sends one short request with a prompt that asks for a friendly, jargon-free answer of under 80 words.
+4. **Render.** The answer appears in the hover popup. VS Code only allows a few styles there, so Quack's header is drawn as a small inline SVG image.
+
+## Build from source
+
+You need Node.js 20 or newer.
 
 ```bash
+git clone https://github.com/vaibhavbaswal95/quack-vscode.git
+cd quack-vscode
 npm install
-npm run build      # bundle to dist/extension.js
-npm test           # unit tests for function detection and caching
-npm run package    # build a .vsix
+npm test           # unit tests for function detection, caching, pricing and styling
+npm run package    # builds function-explainer-<version>.vsix
 ```
 
-Press <kbd>F5</kbd> in VS Code with this folder open to launch an Extension Development Host.
+To try changes live, open the folder in VS Code and press <kbd>F5</kbd> to start an Extension Development Host.
+
+| Path | What's there |
+|---|---|
+| `src/extension.ts` | Activation, the hover provider, commands, and the popup layout |
+| `src/extract.ts` | Text-based function detection (the fallback) |
+| `src/explainer.ts` | The Claude request, the prompt and the cache |
+| `src/models.ts` | The model list and prices |
+| `src/theme.ts` | The header SVG, the duck and the labels |
+| `test/` | Unit tests (`node --test`) |
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE) © Vaibhav

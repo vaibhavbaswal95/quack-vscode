@@ -6,3 +6,7 @@ node_modules/**
 tsconfig*.json
 **/*.map
 .gitignore
+.vscode/**
+.github/**
+CONTRIBUTING.md
+images/popup-preview.png

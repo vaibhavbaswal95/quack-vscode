@@ -1,0 +1,156 @@
+{
+  "name": "function-explainer",
+  "displayName": "Function Explainer",
+  "description": "Select a function and hover it to get a quick, plain-language explanation of what it does with its inputs, written by Claude.",
+  "version": "0.1.0",
+  "publisher": "vaibhavbaswal95",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "explain",
+    "hover",
+    "ai",
+    "claude",
+    "documentation"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:python",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "functionExplainer.explain",
+        "title": "Explain Function at Cursor",
+        "category": "Function Explainer"
+      },
+      {
+        "command": "functionExplainer.setApiKey",
+        "title": "Set Anthropic API Key",
+        "category": "Function Explainer"
+      },
+      {
+        "command": "functionExplainer.clearCache",
+        "title": "Clear Cached Explanations",
+        "category": "Function Explainer"
+      },
+      {
+        "command": "functionExplainer.refresh",
+        "title": "Refresh Explanation",
+        "category": "Function Explainer",
+        "enablement": "false"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "functionExplainer.explain",
+          "when": "editorLangId =~ /^(python|javascript|javascriptreact|typescript|typescriptreact)$/",
+          "group": "navigation@100"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "functionExplainer.refresh",
+          "when": "false"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "functionExplainer.explain",
+        "key": "ctrl+alt+e",
+        "mac": "cmd+alt+e",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "Function Explainer",
+      "properties": {
+        "functionExplainer.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show explanations in hover popups."
+        },
+        "functionExplainer.trigger": {
+          "type": "string",
+          "enum": [
+            "selection",
+            "functionName"
+          ],
+          "default": "selection",
+          "enumDescriptions": [
+            "Only when you hover inside selected text (select a function or its name, then hover).",
+            "Whenever you hover a function name, at its definition or at a call site. Uses more API calls."
+          ],
+          "description": "When the hover explanation appears."
+        },
+        "functionExplainer.model": {
+          "type": "string",
+          "default": "claude-opus-5-5",
+          "description": "Claude model id used for explanations."
+        },
+        "functionExplainer.effort": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "default": "low",
+          "description": "How much effort Claude spends. Low is fastest and is usually enough for short explanations."
+        },
+        "functionExplainer.maxTokens": {
+          "type": "number",
+          "default": 4000,
+          "minimum": 256,
+          "description": "Maximum tokens per explanation."
+        },
+        "functionExplainer.maxFunctionChars": {
+          "type": "number",
+          "default": 30000,
+          "description": "Functions longer than this are not sent to the API."
+        },
+        "functionExplainer.apiKey": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Anthropic API key. Prefer the **Function Explainer: Set Anthropic API Key** command, which keeps the key in secret storage. If both are empty, `ANTHROPIC_API_KEY` from the environment is used."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "npm run bundle -- --sourcemap",
+    "vscode:prepublish": "npm run bundle -- --minify",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test out-test/test/*.test.js",
+    "package": "vsce package --no-dependencies",
+    "bundle": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --outfile=dist/extension.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vaibhavbaswal95/function-explainer"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

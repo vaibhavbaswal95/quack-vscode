@@ -1,0 +1,57 @@
+# Function Explainer
+
+Select a function, hover over the selection, and get a short, plain-language explanation of what the function does with its inputs: each parameter, what is returned, and any side effects. Explanations are written by Claude and cached, so the second hover is instant.
+
+Works in **Python, JavaScript and TypeScript** (including JSX/TSX).
+
+## How to use
+
+1. Set your Anthropic API key: run **Function Explainer: Set Anthropic API Key** from the Command Palette. The key is kept in VS Code's secret storage. Alternatively set `ANTHROPIC_API_KEY` in the environment VS Code starts from.
+2. Select a function, or just its name (at the definition or at a call site), and hover over the selection.
+3. Or put the cursor anywhere in a function and press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> (<kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> on macOS), or right-click and pick **Explain Function at Cursor**.
+
+The popup looks like this:
+
+> **What it does:** Reads a text file and returns its contents, or `None` if it doesn't exist.
+>
+> **Inputs**
+> - `path`: checked for existence, then opened.
+> - `mode`: passed to `open()`; defaults to read mode.
+>
+> **Returns:** the file's text, or `None` when the path is missing.
+
+## How it finds the function
+
+- If the selection contains a whole function, exactly that text is explained.
+- If you selected a name, the extension follows it to its definition (so call sites and imported functions work) using VS Code's language features.
+- Otherwise it explains the innermost function around the selection.
+- For Python without a language server, simple indentation rules are used as a fallback.
+
+## Settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| `functionExplainer.trigger` | `selection` | `selection`: hover only inside a selection. `functionName`: hover any function name, no selection needed (more API calls). |
+| `functionExplainer.model` | `claude-opus-5-5` | Claude model id. |
+| `functionExplainer.effort` | `low` | Effort level. `low` is fastest; raise it for trickier code. |
+| `functionExplainer.maxTokens` | `4000` | Max tokens per explanation. |
+| `functionExplainer.maxFunctionChars` | `30000` | Longer functions are not sent. |
+| `functionExplainer.enabled` | `true` | Turn hover explanations off without uninstalling. |
+| `functionExplainer.apiKey` | empty | Plain-text key. Prefer the Set API Key command. |
+
+## Caching and privacy
+
+Each explanation is cached by a hash of the model, language and function text (whitespace-only edits don't count as a change). Up to 500 explanations are kept across restarts. Use **Clear Cached Explanations** to reset, or the **Refresh** link in a popup to ask again.
+
+Only the selected function's source code and file name are sent to the Anthropic API, and only when you trigger an explanation.
+
+## Development
+
+```bash
+npm install
+npm run build      # bundle to dist/extension.js
+npm test           # unit tests for function detection and caching
+npm run package    # build a .vsix
+```
+
+Press <kbd>F5</kbd> in VS Code with this folder open to launch an Extension Development Host.

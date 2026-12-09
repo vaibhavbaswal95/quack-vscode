@@ -1,0 +1,343 @@
+import * as vscode from "vscode";
+import Anthropic from "@anthropic-ai/sdk";
+import { Explainer, ExplanationCache, ExplainerSettings, ExplainRequest, MissingKeyError } from "./explainer";
+import {
+  findEnclosingFunction,
+  guessName,
+  looksLikeFunction,
+  normalizeLanguage,
+  SupportedLanguage,
+} from "./extract";
+
+const SECRET_KEY = "functionExplainer.apiKey";
+const LANGUAGES = ["python", "javascript", "javascriptreact", "typescript", "typescriptreact"];
+const FUNCTION_KINDS = new Set([vscode.SymbolKind.Function, vscode.SymbolKind.Method, vscode.SymbolKind.Constructor]);
+const VARIABLE_KINDS = new Set([vscode.SymbolKind.Variable, vscode.SymbolKind.Constant, vscode.SymbolKind.Property, vscode.SymbolKind.Field]);
+
+interface Target extends ExplainRequest {
+  uri: vscode.Uri;
+  range: vscode.Range;
+}
+
+let output: vscode.OutputChannel;
+
+export function activate(context: vscode.ExtensionContext): void {
+  output = vscode.window.createOutputChannel("Function Explainer");
+  const cache = new ExplanationCache(context.globalState, 500);
+  const explainer = new Explainer(cache, async () => {
+    const stored = await context.secrets.get(SECRET_KEY);
+    if (stored) return stored;
+    const fromSettings = config().get<string>("apiKey");
+    return fromSettings ? fromSettings : undefined;
+  });
+  const provider = new ExplainHoverProvider(explainer);
+
+  context.subscriptions.push(
+    output,
+    vscode.languages.registerHoverProvider(
+      LANGUAGES.map((language) => ({ language })),
+      provider,
+    ),
+    vscode.commands.registerCommand("functionExplainer.explain", () => provider.explainAtCursor()),
+    vscode.commands.registerCommand("functionExplainer.refresh", (key?: string) => {
+      if (typeof key === "string") cache.delete(key);
+      return provider.explainAtCursor();
+    }),
+    vscode.commands.registerCommand("functionExplainer.setApiKey", async () => {
+      const key = await vscode.window.showInputBox({
+        title: "Anthropic API key",
+        prompt: "Stored in VS Code's secret storage. Leave empty to remove it.",
+        password: true,
+        ignoreFocusOut: true,
+      });
+      if (key === undefined) return;
+      if (key.trim()) {
+        await context.secrets.store(SECRET_KEY, key.trim());
+        vscode.window.showInformationMessage("Function Explainer: API key saved.");
+      } else {
+        await context.secrets.delete(SECRET_KEY);
+        vscode.window.showInformationMessage("Function Explainer: API key removed.");
+      }
+    }),
+    vscode.commands.registerCommand("functionExplainer.clearCache", () => {
+      const n = cache.size;
+      cache.clear();
+      vscode.window.showInformationMessage(`Function Explainer: cleared ${n} cached explanation(s).`);
+    }),
+  );
+}
+
+export function deactivate(): void {}
+
+function config() {
+  return vscode.workspace.getConfiguration("functionExplainer");
+}
+
+function settings(): ExplainerSettings {
+  const c = config();
+  return {
+    model: c.get<string>("model") || "claude-opus-5-5",
+    effort: c.get<ExplainerSettings["effort"]>("effort") || "low",
+    maxTokens: c.get<number>("maxTokens") || 4000,
+  };
+}
+
+class ExplainHoverProvider implements vscode.HoverProvider {
+  constructor(private readonly explainer: Explainer) {}
+
+  /** Set by the "Explain function" command so the next hover shows even without a selection. */
+  private forced: { uri: string; line: number } | undefined;
+
+  async explainAtCursor(): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor || !normalizeLanguage(editor.document.languageId)) {
+      vscode.window.showInformationMessage("Function Explainer works in Python, JavaScript and TypeScript files.");
+      return;
+    }
+    const pos = editor.selection.active;
+    this.forced = { uri: editor.document.uri.toString(), line: pos.line };
+    await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Window, title: "$(sparkle) Explaining function…" },
+      () => vscode.commands.executeCommand("editor.action.showHover") as Thenable<unknown>,
+    );
+  }
+
+  async provideHover(
+    doc: vscode.TextDocument,
+    pos: vscode.Position,
+    token: vscode.CancellationToken,
+  ): Promise<vscode.Hover | undefined> {
+    const language = normalizeLanguage(doc.languageId);
+    if (!language || !config().get<boolean>("enabled", true)) return undefined;
+
+    const forced = !!this.forced && this.forced.uri === doc.uri.toString() && this.forced.line === pos.line;
+    this.forced = undefined;
+
+    const target = await this.pickTarget(doc, pos, language, forced);
+    if (!target || token.isCancellationRequested) return undefined;
+
+    const maxChars = config().get<number>("maxFunctionChars", 30000);
+    if (target.code.length > maxChars) {
+      return new vscode.Hover(
+        md(`**${esc(target.name)}** is ${target.code.length.toLocaleString()} characters long, over the ` +
+          `\`functionExplainer.maxFunctionChars\` limit of ${maxChars.toLocaleString()}. Raise the limit to explain it.`),
+      );
+    }
+
+    const s = settings();
+    const cached = this.explainer.peek(target, s);
+    try {
+      const text = cached ?? (await this.explainer.explain(target, s));
+      // The request keeps running after a cancelled hover, so the answer is cached for next time.
+      if (token.isCancellationRequested) return undefined;
+      return new vscode.Hover(this.render(target, text, s, !!cached), hoverRange(doc, pos, target));
+    } catch (err) {
+      if (token.isCancellationRequested) return undefined;
+      return new vscode.Hover(this.renderError(err));
+    }
+  }
+
+  /**
+   * Decide which function the user means:
+   * 1. A selection that contains a whole function: explain exactly that text.
+   * 2. A selected (or, in "functionName" mode, hovered) function name: follow it
+   *    to its definition, so call sites work too.
+   * 3. Otherwise the function that encloses the selection.
+   */
+  private async pickTarget(
+    doc: vscode.TextDocument,
+    pos: vscode.Position,
+    language: SupportedLanguage,
+    forced: boolean,
+  ): Promise<Target | undefined> {
+    const editor = vscode.window.visibleTextEditors.find((e) => e.document === doc);
+    const sel = editor?.selection;
+    const inSelection = !!sel && !sel.isEmpty && sel.contains(pos);
+    const mode = config().get<string>("trigger", "selection");
+
+    if (inSelection) {
+      const text = doc.getText(sel);
+      if (looksLikeFunction(text, language)) {
+        return { name: guessName(text, language), language, fileName: basename(doc), code: text, uri: doc.uri, range: sel };
+      }
+      return (await resolveByDefinition(doc, sel.start, language)) ?? findFunctionAt(doc, sel.start, language, false);
+    }
+
+    if (forced) {
+      return (await resolveByDefinition(doc, pos, language)) ?? findFunctionAt(doc, pos, language, false);
+    }
+
+    if (mode === "functionName") {
+      const wordRange = doc.getWordRangeAtPosition(pos);
+      if (!wordRange) return undefined;
+      const word = doc.getText(wordRange);
+      const t = await resolveByDefinition(doc, pos, language);
+      return t && t.name === word ? t : undefined;
+    }
+    return undefined;
+  }
+
+  private render(target: Target, text: string, s: ExplainerSettings, cached: boolean): vscode.MarkdownString {
+    const refreshArgs = encodeURIComponent(JSON.stringify([this.explainer.cacheKey(target, s)]));
+    const m = md(
+      `$(sparkle) **${esc(target.name)}**\n\n---\n\n${text}\n\n---\n\n` +
+        `<small>${esc(s.model)}${cached ? " · cached" : ""} · ` +
+        `[Refresh](command:functionExplainer.refresh?${refreshArgs} "Ask again")</small>`,
+    );
+    m.isTrusted = { enabledCommands: ["functionExplainer.refresh", "functionExplainer.setApiKey"] };
+    return m;
+  }
+
+  private renderError(err: unknown): vscode.MarkdownString {
+    const noKey =
+      err instanceof MissingKeyError ||
+      // The SDK throws a plain Error before sending when it finds no credentials at all.
+      (!(err instanceof Anthropic.APIError) && err instanceof Error && /auth|api.?key/i.test(err.message));
+    let body: string;
+    if (noKey) {
+      body =
+        "Function Explainer needs an Anthropic API key. " +
+        "[Set API key](command:functionExplainer.setApiKey) or set the `ANTHROPIC_API_KEY` environment variable.";
+    } else if (err instanceof Anthropic.RateLimitError) {
+      body = "Rate limited by the Anthropic API. Try again in a moment.";
+    } else if (err instanceof Anthropic.APIError) {
+      body = `Anthropic API error ${err.status ?? ""}: ${esc(err.message)}`;
+    } else {
+      body = `Could not explain this function: ${esc(err instanceof Error ? err.message : String(err))}`;
+    }
+    output.appendLine(`[error] ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
+    const m = md(`$(warning) ${body}`);
+    m.isTrusted = { enabledCommands: ["functionExplainer.setApiKey"] };
+    return m;
+  }
+}
+
+/** Follow the identifier at `pos` to its definition and return the function defined there. */
+async function resolveByDefinition(
+  doc: vscode.TextDocument,
+  pos: vscode.Position,
+  language: SupportedLanguage,
+): Promise<Target | undefined> {
+  let defs: (vscode.Location | vscode.LocationLink)[] | undefined;
+  try {
+    defs = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>(
+      "vscode.executeDefinitionProvider",
+      doc.uri,
+      pos,
+    );
+  } catch {
+    defs = undefined;
+  }
+  for (const d of defs ?? []) {
+    const uri = "targetUri" in d ? d.targetUri : d.uri;
+    const range = "targetUri" in d ? d.targetSelectionRange ?? d.targetRange : d.range;
+    let defDoc: vscode.TextDocument;
+    try {
+      defDoc = uri.toString() === doc.uri.toString() ? doc : await vscode.workspace.openTextDocument(uri);
+    } catch {
+      continue;
+    }
+    const defLang = normalizeLanguage(defDoc.languageId) ?? language;
+    const t = await findFunctionAt(defDoc, range.start, defLang, true);
+    if (t) return t;
+  }
+  // Already on the definition's name? Definition providers sometimes return nothing there.
+  return findFunctionAt(doc, pos, language, true);
+}
+
+/**
+ * Find the function at `pos`. With `nameOnly`, `pos` must be on the function's
+ * name; otherwise the innermost function whose body contains `pos` is returned.
+ */
+async function findFunctionAt(
+  doc: vscode.TextDocument,
+  pos: vscode.Position,
+  language: SupportedLanguage,
+  nameOnly: boolean,
+): Promise<Target | undefined> {
+  let symbols: vscode.DocumentSymbol[] | undefined;
+  try {
+    const raw = await vscode.commands.executeCommand<(vscode.DocumentSymbol | vscode.SymbolInformation)[]>(
+      "vscode.executeDocumentSymbolProvider",
+      doc.uri,
+    );
+    symbols = raw?.filter((s): s is vscode.DocumentSymbol => "children" in s);
+  } catch {
+    symbols = undefined;
+  }
+
+  const best = symbols?.length ? deepestFunction(doc, symbols, pos, nameOnly) : undefined;
+  if (best) {
+    return {
+      name: best.name,
+      language,
+      fileName: basename(doc),
+      code: doc.getText(best.range),
+      uri: doc.uri,
+      range: best.range,
+    };
+  }
+
+  // Fallback: text heuristics (used e.g. for Python without a language server).
+  const lines = doc.getText().split(/\r?\n/);
+  const span = findEnclosingFunction(lines, pos.line, language);
+  if (!span) return undefined;
+  if (nameOnly) {
+    const w = doc.getWordRangeAtPosition(pos);
+    if (!w || doc.getText(w) !== span.name) return undefined;
+    // The name must be on the header, not a recursive call inside the body.
+    const headerLine = lines.findIndex((l, i) => i >= span.startLine && new RegExp(`\\b${span.name}\\b`).test(l));
+    if (pos.line !== headerLine) return undefined;
+  }
+  const range = new vscode.Range(span.startLine, 0, span.endLine, lines[span.endLine].length);
+  return { name: span.name, language, fileName: basename(doc), code: span.text, uri: doc.uri, range };
+}
+
+function deepestFunction(
+  doc: vscode.TextDocument,
+  symbols: vscode.DocumentSymbol[],
+  pos: vscode.Position,
+  nameOnly: boolean,
+): vscode.DocumentSymbol | undefined {
+  let found: vscode.DocumentSymbol | undefined;
+  const visit = (list: vscode.DocumentSymbol[]) => {
+    for (const s of list) {
+      if (!s.range.contains(pos)) continue;
+      if (isFunctionSymbol(doc, s) && (!nameOnly || s.selectionRange.contains(pos))) found = s;
+      visit(s.children);
+    }
+  };
+  visit(symbols);
+  return found;
+}
+
+function isFunctionSymbol(doc: vscode.TextDocument, s: vscode.DocumentSymbol): boolean {
+  if (FUNCTION_KINDS.has(s.kind)) return true;
+  // `const foo = () => {}` is reported as a variable; check its initializer.
+  if (VARIABLE_KINDS.has(s.kind)) {
+    const text = doc.getText(s.range);
+    const init = text.slice(text.indexOf("=") + 1, text.indexOf("=") + 200);
+    return /^\s*(async\s+)?(function\b|(\([^)]*\)|[\w$]+)\s*(:[^=]+)?=>)/.test(init);
+  }
+  return false;
+}
+
+function hoverRange(doc: vscode.TextDocument, pos: vscode.Position, target: Target): vscode.Range | undefined {
+  const sel = vscode.window.visibleTextEditors.find((e) => e.document === doc)?.selection;
+  if (sel && !sel.isEmpty && sel.contains(pos)) return sel;
+  return doc.getWordRangeAtPosition(pos) ?? (target.uri.toString() === doc.uri.toString() ? target.range : undefined);
+}
+
+function md(s: string): vscode.MarkdownString {
+  const m = new vscode.MarkdownString(s, true);
+  m.supportHtml = true;
+  return m;
+}
+
+function esc(s: string): string {
+  return s.replace(/[\\`*_{}[\]<>()#+!|]/g, "\\$&");
+}
+
+function basename(doc: vscode.TextDocument): string {
+  return doc.uri.path.split("/").pop() ?? doc.fileName;
+}

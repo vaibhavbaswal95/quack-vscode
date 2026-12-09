@@ -195,7 +195,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/vaibhavbaswal95/function-explainer"
+    "url": "https://github.com/vaibhavbaswal95/quack-vscode"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0"

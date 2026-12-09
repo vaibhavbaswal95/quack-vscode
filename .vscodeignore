@@ -9,4 +9,5 @@ tsconfig*.json
 .vscode/**
 .github/**
 CONTRIBUTING.md
+SECURITY.md
 images/popup-preview.png

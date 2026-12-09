@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import Anthropic from "@anthropic-ai/sdk";
 import { Explainer, ExplanationCache, ExplainerSettings, ExplainRequest, ExplainResult, MissingKeyError } from "./explainer";
 import { estimateCost, formatCost, formatTokens, MODELS, shortModelName } from "./models";
-import { banner, DARK, decorateSections, footer, LIGHT, Palette } from "./theme";
+import { banner, DARK, decorateSections, footer, LIGHT, Palette, sanitizeModelText } from "./theme";
 import {
   findEnclosingFunction,
   guessName,
@@ -240,7 +240,8 @@ class ExplainHoverProvider implements vscode.HoverProvider {
     const stats = usageParts(result, s, cached);
     // The footer is an HTML block, where Markdown links aren't parsed, so use an <a> tag.
     const refresh = `<a href="command:functionExplainer.refresh?${refreshArgs}" title="Ask Claude again">Refresh</a>`;
-    const text = result.text;
+    // Model output may be steered by the code it reads, so render it as plain Markdown text only.
+    const text = sanitizeModelText(result.text);
     const m = glass()
       ? md(`${banner(target.name + "()", palette())}\n\n${decorateSections(text, palette())}\n\n${footer([...stats, refresh])}`)
       : md(

@@ -187,3 +187,22 @@ export function decorateSections(markdown: string, p: Palette): string {
 export function footer(parts: string[]): string {
   return `<p align="right"><small><span style="color:var(--vscode-descriptionForeground);">${parts.join(" · ")}</span></small></p>`;
 }
+
+/**
+ * Make model output safe to render in a trusted hover.
+ *
+ * The code being explained is untrusted and could try to steer the model
+ * (prompt injection). The popup only needs text, inline code, bold and lists,
+ * so this strips anything that could load or link elsewhere:
+ *  - images, which could load remote URLs,
+ *  - links, which keep only their text (no command: or http links),
+ *  - raw HTML, which is escaped and shown as text.
+ */
+export function sanitizeModelText(md: string): string {
+  return md
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*\[[^\]]+\]:\s*\S+.*$/gm, "")
+    .replace(/<(?=[a-zA-Z\/!?])/g, "&lt;")
+    .replace(/\b(?:command|https?|file|vscode|data):\/?\/?[^\s)`]*/gi, (m) => "`" + m + "`");
+}

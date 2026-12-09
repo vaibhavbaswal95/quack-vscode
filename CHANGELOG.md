@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2
+- Security hardening: Quack's answers are shown as plain text only. Images, links, URLs and raw HTML are stripped, so code that tries to steer the model can't make the popup load or open anything.
+- Dev dependency fix: `minimatch` is pinned to a patched version (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). This only affected the packaging tool, not the extension itself.
+
 ## 0.6.1
 - New icon: Quack between code brackets. The popup header uses the same duck.
 

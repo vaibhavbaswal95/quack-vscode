@@ -2,7 +2,7 @@
   "name": "function-explainer",
   "displayName": "Quack: your nerdy code buddy",
   "description": "Select a function and hover it. Quack, a friendly nerdy colleague powered by Claude, tells you in plain words what it does with its inputs.",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "publisher": "vaibhavbaswal95",
   "license": "MIT",
   "engines": {
@@ -211,5 +211,8 @@
   "galleryBanner": {
     "color": "#1E1B4B",
     "theme": "dark"
+  },
+  "overrides": {
+    "minimatch": "^11.0.12"
   }
 }

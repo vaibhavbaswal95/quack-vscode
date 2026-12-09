@@ -2,7 +2,7 @@
   "name": "function-explainer",
   "displayName": "Function Explainer",
   "description": "Select a function and hover it to get a quick, plain-language explanation of what it does with its inputs, written by Claude.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "vaibhavbaswal95",
   "license": "MIT",
   "engines": {
@@ -32,6 +32,11 @@
       {
         "command": "functionExplainer.explain",
         "title": "Explain Function at Cursor",
+        "category": "Function Explainer"
+      },
+      {
+        "command": "functionExplainer.chooseModel",
+        "title": "Choose Model",
         "category": "Function Explainer"
       },
       {
@@ -98,7 +103,37 @@
         "functionExplainer.model": {
           "type": "string",
           "default": "claude-opus-5-5",
-          "description": "Claude model id used for explanations."
+          "enum": [
+            "claude-opus-5-5",
+            "claude-sonnet-5-5",
+            "claude-haiku-5-5",
+            "claude-fable-5-2",
+            "claude-opus-5",
+            "claude-sonnet-5",
+            "claude-opus-4-8",
+            "claude-haiku-4-5"
+          ],
+          "enumItemLabels": [
+            "Claude Opus 5.5",
+            "Claude Sonnet 5.5",
+            "Claude Haiku 5.5",
+            "Claude Fable 5.2",
+            "Claude Opus 5",
+            "Claude Sonnet 5",
+            "Claude Opus 4.8",
+            "Claude Haiku 4.5"
+          ],
+          "enumDescriptions": [
+            "Default. Most capable Opus, best explanations. $4 in / $20 out per million tokens.",
+            "Fast and strong. About half the cost of Opus 5.5. $2 in / $10 out per million tokens.",
+            "Fastest and cheapest. Good for simple functions. $0.1 in / $0.5 out per million tokens.",
+            "Anthropic's most capable model. Slower and the most expensive. $8 in / $40 out per million tokens.",
+            "Previous Opus. $5 in / $25 out per million tokens.",
+            "Previous Sonnet. $2 in / $10 out per million tokens.",
+            "Older Opus. $5 in / $25 out per million tokens.",
+            "Older Haiku. $1 in / $5 out per million tokens."
+          ],
+          "markdownDescription": "Claude model used for explanations. Prices are per million tokens and are used for the cost shown in the popup. To pick from every model your API key can use, run **Function Explainer: Choose Model**."
         },
         "functionExplainer.effort": {
           "type": "string",

@@ -119,11 +119,11 @@ test("cache: LRU eviction and persistence", () => {
   const data = new Map<string, unknown>();
   const store = { get: <T>(k: string) => data.get(k) as T, update: async (k: string, v: unknown) => { data.set(k, v); } };
   const c = new ExplanationCache(store, 2);
-  c.set("a", "1"); c.set("b", "2"); c.get("a"); c.set("c", "3");
+  c.set("a", { text: "1" }); c.set("b", { text: "2" }); c.get("a"); c.set("c", { text: "3" });
   assert.equal(c.get("b"), undefined);
-  assert.equal(c.get("a"), "1");
+  assert.equal(c.get("a")?.text, "1");
   const reloaded = new ExplanationCache(store, 2);
-  assert.equal(reloaded.get("c"), "3");
+  assert.equal(reloaded.get("c")?.text, "3");
 });
 
 test("cache key ignores whitespace-only changes but not code changes", () => {

@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "crypto";
+import { modelInfo, Usage } from "./models";
 
 export interface ExplainRequest {
   name: string;
@@ -12,6 +13,14 @@ export interface ExplainerSettings {
   model: string;
   effort: "low" | "medium" | "high" | "xhigh" | "max";
   maxTokens: number;
+}
+
+export interface ExplainResult {
+  text: string;
+  /** Token usage of the API call that produced this text (absent for old cache entries). */
+  usage?: Usage;
+  /** When the explanation was generated (ms since epoch). */
+  createdAt?: number;
 }
 
 /** Thrown when there are no credentials, so the UI can offer to set a key. */
@@ -42,7 +51,7 @@ Rules:
 export class Explainer {
   private client: Anthropic | undefined;
   private clientKey: string | undefined;
-  private inFlight = new Map<string, Promise<string>>();
+  private inFlight = new Map<string, Promise<ExplainResult>>();
 
   constructor(
     private readonly cache: ExplanationCache,
@@ -57,7 +66,7 @@ export class Explainer {
       .digest("hex");
   }
 
-  peek(req: ExplainRequest, settings: ExplainerSettings): string | undefined {
+  peek(req: ExplainRequest, settings: ExplainerSettings): ExplainResult | undefined {
     return this.cache.get(this.cacheKey(req, settings));
   }
 
@@ -65,7 +74,7 @@ export class Explainer {
    * Returns a cached explanation or asks Claude for one. Concurrent requests for
    * the same function share one API call.
    */
-  async explain(req: ExplainRequest, settings: ExplainerSettings): Promise<string> {
+  async explain(req: ExplainRequest, settings: ExplainerSettings): Promise<ExplainResult> {
     const key = this.cacheKey(req, settings);
     const cached = this.cache.get(key);
     if (cached) return cached;
@@ -74,9 +83,9 @@ export class Explainer {
     if (pending) return pending;
 
     const p = this.callClaude(req, settings)
-      .then((text) => {
-        this.cache.set(key, text);
-        return text;
+      .then((result) => {
+        this.cache.set(key, result);
+        return result;
       })
       .finally(() => this.inFlight.delete(key));
     this.inFlight.set(key, p);
@@ -97,7 +106,15 @@ export class Explainer {
     return this.client;
   }
 
-  private async callClaude(req: ExplainRequest, settings: ExplainerSettings): Promise<string> {
+  /** List the models this key can use, newest first. */
+  async listModels(): Promise<{ id: string; displayName: string }[]> {
+    const client = await this.getClient();
+    const out: { id: string; displayName: string }[] = [];
+    for await (const m of client.models.list()) out.push({ id: m.id, displayName: m.display_name });
+    return out;
+  }
+
+  private async callClaude(req: ExplainRequest, settings: ExplainerSettings): Promise<ExplainResult> {
     const client = await this.getClient();
     const userText =
       `Function \`${req.name}\` from ${req.fileName} (${req.language}):\n\n` +
@@ -105,13 +122,15 @@ export class Explainer {
 
     let response;
     try {
+      // Only send options the chosen model accepts. Unknown models get the
+      // plain request, which every current model accepts.
+      const info = modelInfo(settings.model);
       response = await client.beta.messages.create({
         model: settings.model,
         max_tokens: settings.maxTokens,
-        output_config: { effort: settings.effort },
+        ...(info?.effort ? { output_config: { effort: settings.effort } } : {}),
         // If the model declines, the API retries on a fallback model in the same call.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
+        ...(info?.fallbacks ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: userText }],
       });
@@ -137,7 +156,18 @@ export class Explainer {
           : "Claude returned an empty explanation.",
       );
     }
-    return text;
+    const u = response.usage;
+    return {
+      text,
+      createdAt: Date.now(),
+      usage: {
+        model: response.model,
+        inputTokens: u.input_tokens,
+        outputTokens: u.output_tokens,
+        cacheReadTokens: u.cache_read_input_tokens ?? 0,
+        cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+      },
+    };
   }
 }
 
@@ -151,18 +181,20 @@ export interface CacheStore {
  * explanations survive a restart.
  */
 export class ExplanationCache {
-  private static readonly STORAGE_KEY = "functionExplainer.cache.v1";
-  private map: Map<string, string>;
+  private static readonly STORAGE_KEY = "functionExplainer.cache.v2";
+  private map: Map<string, ExplainResult>;
 
   constructor(
     private readonly store: CacheStore | undefined,
     private readonly maxEntries = 500,
   ) {
-    const saved = store?.get<[string, string][]>(ExplanationCache.STORAGE_KEY) ?? [];
+    const saved = store?.get<[string, ExplainResult][]>(ExplanationCache.STORAGE_KEY) ?? [];
     this.map = new Map(saved);
+    // Drop the v1 cache (plain strings, older prompt) left by earlier versions.
+    if (store?.get("functionExplainer.cache.v1") !== undefined) void store.update("functionExplainer.cache.v1", undefined);
   }
 
-  get(key: string): string | undefined {
+  get(key: string): ExplainResult | undefined {
     const v = this.map.get(key);
     if (v !== undefined) {
       this.map.delete(key);
@@ -171,7 +203,7 @@ export class ExplanationCache {
     return v;
   }
 
-  set(key: string, value: string): void {
+  set(key: string, value: ExplainResult): void {
     this.map.delete(key);
     this.map.set(key, value);
     while (this.map.size > this.maxEntries) {

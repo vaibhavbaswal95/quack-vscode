@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import Anthropic from "@anthropic-ai/sdk";
-import { Explainer, ExplanationCache, ExplainerSettings, ExplainRequest, MissingKeyError } from "./explainer";
+import { Explainer, ExplanationCache, ExplainerSettings, ExplainRequest, ExplainResult, MissingKeyError } from "./explainer";
+import { estimateCost, formatCost, formatTokens, MODELS, shortModelName } from "./models";
 import { banner, DARK, decorateSections, footer, LIGHT, Palette } from "./theme";
 import {
   findEnclosingFunction,
@@ -60,6 +61,7 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.window.showInformationMessage("Function Explainer: API key removed.");
       }
     }),
+    vscode.commands.registerCommand("functionExplainer.chooseModel", () => chooseModel(explainer)),
     vscode.commands.registerCommand("functionExplainer.clearCache", () => {
       const n = cache.size;
       cache.clear();
@@ -69,6 +71,60 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {}
+
+interface ModelPick extends vscode.QuickPickItem {
+  id?: string;
+}
+
+/** Quick pick of models: the known list with prices, plus any others the API key can use. */
+async function chooseModel(explainer: Explainer): Promise<void> {
+  const current = config().get<string>("model") || "claude-opus-5-5";
+  const money = (n: number) => "$" + n;
+  const known: ModelPick[] = MODELS.map((m) => ({
+    id: m.id,
+    label: `${m.id === current ? "$(check) " : ""}${m.label}`,
+    description: `${money(m.input)} in · ${money(m.output)} out per 1M tokens`,
+    detail: `${m.id}: ${m.note}`,
+  }));
+
+  const qp = vscode.window.createQuickPick<ModelPick>();
+  qp.title = "Function Explainer: Choose Model";
+  qp.placeholder = "Pick the Claude model for explanations";
+  qp.items = known;
+  qp.busy = true;
+  qp.show();
+
+  // Add models the key can use that aren't in the built-in list (no price known).
+  explainer
+    .listModels()
+    .then((live) => {
+      const liveIds = new Set(live.map((m) => m.id));
+      const extra: ModelPick[] = live
+        .filter((m) => !MODELS.some((k) => k.id === m.id))
+        .map((m) => ({
+          id: m.id,
+          label: `${m.id === current ? "$(check) " : ""}${m.displayName}`,
+          description: "price unknown, cost not shown",
+          detail: m.id,
+        }));
+      const items: ModelPick[] = known.map((k) =>
+        liveIds.size && !liveIds.has(k.id!) ? { ...k, description: `${k.description} · not available to this key` } : k,
+      );
+      if (extra.length) items.push({ label: "Other models on your account", kind: vscode.QuickPickItemKind.Separator }, ...extra);
+      qp.items = items;
+    })
+    .catch((err) => output.appendLine(`[models] could not list models: ${err instanceof Error ? err.message : err}`))
+    .finally(() => (qp.busy = false));
+
+  const picked = await new Promise<ModelPick | undefined>((resolve) => {
+    qp.onDidAccept(() => resolve(qp.selectedItems[0]));
+    qp.onDidHide(() => resolve(undefined));
+  });
+  qp.dispose();
+  if (!picked?.id) return;
+  await config().update("model", picked.id, vscode.ConfigurationTarget.Global);
+  vscode.window.showInformationMessage(`Function Explainer now uses ${picked.label.replace("$(check) ", "")}.`);
+}
 
 function config() {
   return vscode.workspace.getConfiguration("functionExplainer");
@@ -128,10 +184,10 @@ class ExplainHoverProvider implements vscode.HoverProvider {
     const s = settings();
     const cached = this.explainer.peek(target, s);
     try {
-      const text = cached ?? (await this.explainer.explain(target, s));
+      const result = cached ?? (await this.explainer.explain(target, s));
       // The request keeps running after a cancelled hover, so the answer is cached for next time.
       if (token.isCancellationRequested) return undefined;
-      return new vscode.Hover(this.render(target, text, s, !!cached), hoverRange(doc, pos, target));
+      return new vscode.Hover(this.render(target, result, s, !!cached), hoverRange(doc, pos, target));
     } catch (err) {
       if (token.isCancellationRequested) return undefined;
       return new vscode.Hover(this.renderError(err));
@@ -178,16 +234,17 @@ class ExplainHoverProvider implements vscode.HoverProvider {
     return undefined;
   }
 
-  private render(target: Target, text: string, s: ExplainerSettings, cached: boolean): vscode.MarkdownString {
+  private render(target: Target, result: ExplainResult, s: ExplainerSettings, cached: boolean): vscode.MarkdownString {
     const refreshArgs = encodeURIComponent(JSON.stringify([this.explainer.cacheKey(target, s)]));
-    const links = [
-      esc(s.model),
-      ...(cached ? ["cached"] : []),
-      `[Refresh](command:functionExplainer.refresh?${refreshArgs} "Ask again")`,
-    ];
+    const stats = usageParts(result, s, cached);
+    const refresh = `[Refresh](command:functionExplainer.refresh?${refreshArgs} "Ask Claude again")`;
+    const text = result.text;
     const m = glass()
-      ? md(`${banner(target.name + "()", palette())}\n\n${decorateSections(text, palette())}\n\n${footer(links)}`)
-      : md(`$(sparkle) **${esc(target.name)}**\n\n---\n\n${text}\n\n---\n\n<small>Function Explainer · ${links.join(" · ")}</small>`);
+      ? md(`${banner(target.name + "()", palette())}\n\n${decorateSections(text, palette())}\n\n${footer([...stats, refresh])}`)
+      : md(
+          `$(sparkle) **${esc(target.name)}**\n\n---\n\n${text}\n\n---\n\n` +
+            `<p align="right"><small>Function Explainer · ${[...stats, refresh].join(" · ")}</small></p>`,
+        );
     m.isTrusted = { enabledCommands: ["functionExplainer.refresh", "functionExplainer.setApiKey"] };
     return m;
   }
@@ -332,6 +389,23 @@ function hoverRange(doc: vscode.TextDocument, pos: vscode.Position, target: Targ
   const sel = vscode.window.visibleTextEditors.find((e) => e.document === doc)?.selection;
   if (sel && !sel.isEmpty && sel.contains(pos)) return sel;
   return doc.getWordRangeAtPosition(pos) ?? (target.uri.toString() === doc.uri.toString() ? target.range : undefined);
+}
+
+/**
+ * Footer facts: model, local-cache status, tokens and estimated cost.
+ * A local cache hit costs nothing now; it shows what the original call cost.
+ */
+function usageParts(result: ExplainResult, s: ExplainerSettings, cached: boolean): string[] {
+  const u = result.usage;
+  const parts = [esc(shortModelName(u?.model ?? s.model))];
+  if (cached) parts.push("cached");
+  if (!u) return parts;
+  const inTokens = u.inputTokens + u.cacheReadTokens + u.cacheWriteTokens;
+  parts.push(`${formatTokens(inTokens)} in`, `${formatTokens(u.outputTokens)} out`);
+  if (u.cacheReadTokens > 0) parts.push(`${formatTokens(u.cacheReadTokens)} from prompt cache`);
+  const cost = estimateCost(u);
+  if (cost !== undefined) parts.push(cached ? `saved ${formatCost(cost)}` : formatCost(cost));
+  return parts;
 }
 
 function palette(): Palette {

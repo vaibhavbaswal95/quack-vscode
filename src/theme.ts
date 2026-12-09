@@ -121,7 +121,7 @@ export function decorateSections(markdown: string, p: Palette): string {
   return out;
 }
 
-/** Quiet footer line. Links keep VS Code's own link colour. */
+/** Quiet footer line, right-aligned. Links keep VS Code's own link colour. */
 export function footer(parts: string[]): string {
-  return `<small><span style="color:var(--vscode-descriptionForeground);">✦ Function Explainer · ${parts.join(" · ")}</span></small>`;
+  return `<p align="right"><small><span style="color:var(--vscode-descriptionForeground);">${parts.join(" · ")}</span></small></p>`;
 }

@@ -36,13 +36,17 @@ The text reads like this:
 | Setting | Default | What it does |
 |---|---|---|
 | `functionExplainer.trigger` | `selection` | `selection`: hover only inside a selection. `functionName`: hover any function name, no selection needed (more API calls). |
-| `functionExplainer.model` | `claude-opus-5-5` | Claude model id. |
+| `functionExplainer.model` | `claude-opus-5-5` | Dropdown of Claude models with prices. **Function Explainer: Choose Model** also lists any other model your key can use. |
 | `functionExplainer.effort` | `low` | Effort level. `low` is fastest; raise it for trickier code. |
 | `functionExplainer.maxTokens` | `4000` | Max tokens per explanation. |
 | `functionExplainer.maxFunctionChars` | `30000` | Longer functions are not sent. |
 | `functionExplainer.style` | `glass` | `glass`: slim frosted header and accent labels. `plain`: looks like VS Code's own hovers. |
 | `functionExplainer.enabled` | `true` | Turn hover explanations off without uninstalling. |
 | `functionExplainer.apiKey` | empty | Plain-text key. Prefer the Set API Key command. |
+
+## Usage and cost
+
+The bottom right of each popup shows the model, tokens in and out, and the estimated cost of that explanation at list prices. When the answer comes from the local cache it shows **cached** and how much the cache saved. Costs for models outside the built-in list aren't shown.
 
 ## Caching and privacy
 

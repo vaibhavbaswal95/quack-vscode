@@ -39,3 +39,15 @@ test("friendly labels become small labels; heads up uses the caution colour", ()
   assert.ok(out.includes(`color:${DARK.caution};"><b>HEADS UP`));
   assert.ok(!out.includes("**"));
 });
+
+test("Quack labels, including the optional aside", () => {
+  const out = decorateSections("**The gist:** grabs jobs.\n\n**You hand it**\n- `limit`: how many\n\n**You get back:** the jobs.\n\n**Watch out:** writes to the DB.\n\n**Quack's take:** neat use of SKIP LOCKED.", LIGHT);
+  for (const l of ["THE GIST", "YOU HAND IT", "YOU GET BACK", "WATCH OUT", "QUACK'S TAKE"]) assert.ok(out.includes(l), l);
+  assert.ok(!out.includes("**"));
+});
+
+test("header says Quack and includes the duck", () => {
+  const svg = Buffer.from(/base64,([^"]+)/.exec(banner("claimTasks()", DARK))![1], "base64").toString();
+  assert.ok(svg.includes("QUACK EXPLAINS"));
+  assert.ok(svg.includes("duckHead"));
+});

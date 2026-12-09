@@ -24,7 +24,7 @@ interface Target extends ExplainRequest {
 let output: vscode.OutputChannel;
 
 export function activate(context: vscode.ExtensionContext): void {
-  output = vscode.window.createOutputChannel("Function Explainer");
+  output = vscode.window.createOutputChannel("Quack");
   const cache = new ExplanationCache(context.globalState, 500);
   const explainer = new Explainer(cache, async () => {
     const stored = await context.secrets.get(SECRET_KEY);
@@ -55,17 +55,17 @@ export function activate(context: vscode.ExtensionContext): void {
       if (key === undefined) return;
       if (key.trim()) {
         await context.secrets.store(SECRET_KEY, key.trim());
-        vscode.window.showInformationMessage("Function Explainer: API key saved.");
+        vscode.window.showInformationMessage("Quack: API key saved.");
       } else {
         await context.secrets.delete(SECRET_KEY);
-        vscode.window.showInformationMessage("Function Explainer: API key removed.");
+        vscode.window.showInformationMessage("Quack: API key removed.");
       }
     }),
     vscode.commands.registerCommand("functionExplainer.chooseModel", () => chooseModel(explainer)),
     vscode.commands.registerCommand("functionExplainer.clearCache", () => {
       const n = cache.size;
       cache.clear();
-      vscode.window.showInformationMessage(`Function Explainer: cleared ${n} cached explanation(s).`);
+      vscode.window.showInformationMessage(`Quack: cleared ${n} cached explanation(s).`);
     }),
   );
 }
@@ -88,7 +88,7 @@ async function chooseModel(explainer: Explainer): Promise<void> {
   }));
 
   const qp = vscode.window.createQuickPick<ModelPick>();
-  qp.title = "Function Explainer: Choose Model";
+  qp.title = "Quack: Choose Model";
   qp.placeholder = "Pick the Claude model for explanations";
   qp.items = known;
   qp.busy = true;
@@ -123,7 +123,7 @@ async function chooseModel(explainer: Explainer): Promise<void> {
   qp.dispose();
   if (!picked?.id) return;
   await config().update("model", picked.id, vscode.ConfigurationTarget.Global);
-  vscode.window.showInformationMessage(`Function Explainer now uses ${picked.label.replace("$(check) ", "")}.`);
+  vscode.window.showInformationMessage(`Quack now uses ${picked.label.replace("$(check) ", "")}.`);
 }
 
 function config() {
@@ -136,6 +136,7 @@ function settings(): ExplainerSettings {
     model: c.get<string>("model") || "claude-opus-5-5",
     effort: c.get<ExplainerSettings["effort"]>("effort") || "low",
     maxTokens: c.get<number>("maxTokens") || 4000,
+    asides: c.get<boolean>("asides", true),
   };
 }
 
@@ -148,13 +149,13 @@ class ExplainHoverProvider implements vscode.HoverProvider {
   async explainAtCursor(): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor || !normalizeLanguage(editor.document.languageId)) {
-      vscode.window.showInformationMessage("Function Explainer works in Python, JavaScript and TypeScript files.");
+      vscode.window.showInformationMessage("Quack works in Python, JavaScript and TypeScript files.");
       return;
     }
     const pos = editor.selection.active;
     this.forced = { uri: editor.document.uri.toString(), line: pos.line };
     await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Window, title: "$(sparkle) Explaining function…" },
+      { location: vscode.ProgressLocation.Window, title: "Quack is reading this function…" },
       () => vscode.commands.executeCommand("editor.action.showHover") as Thenable<unknown>,
     );
   }
@@ -244,7 +245,7 @@ class ExplainHoverProvider implements vscode.HoverProvider {
       ? md(`${banner(target.name + "()", palette())}\n\n${decorateSections(text, palette())}\n\n${footer([...stats, refresh])}`)
       : md(
           `$(sparkle) **${esc(target.name)}**\n\n---\n\n${text}\n\n---\n\n` +
-            `<p align="right"><small>Function Explainer · ${[...stats, refresh].join(" · ")}</small></p>`,
+            `<p align="right"><small>Quack · ${[...stats, refresh].join(" · ")}</small></p>`,
         );
     m.isTrusted = { enabledCommands: ["functionExplainer.refresh", "functionExplainer.setApiKey"] };
     return m;
@@ -258,7 +259,7 @@ class ExplainHoverProvider implements vscode.HoverProvider {
     let body: string;
     if (noKey) {
       body =
-        "Function Explainer needs an Anthropic API key. " +
+        "Quack needs an Anthropic API key. " +
         "[Set API key](command:functionExplainer.setApiKey) or set the `ANTHROPIC_API_KEY` environment variable.";
     } else if (err instanceof Anthropic.RateLimitError) {
       body = "Rate limited by the Anthropic API. Try again in a moment.";
@@ -269,8 +270,8 @@ class ExplainHoverProvider implements vscode.HoverProvider {
     }
     output.appendLine(`[error] ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
     const m = glass()
-      ? md(`${banner("Couldn't explain this", palette(), "warning")}\n\n${body}`)
-      : md(`$(warning) **Function Explainer:** ${body}`);
+      ? md(`${banner("Couldn't explain this one", palette(), "warning")}\n\n${body}`)
+      : md(`$(warning) **Quack:** ${body}`);
     m.isTrusted = { enabledCommands: ["functionExplainer.setApiKey"] };
     return m;
   }

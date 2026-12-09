@@ -1,8 +1,8 @@
 {
   "name": "function-explainer",
-  "displayName": "Function Explainer",
-  "description": "Select a function and hover it to get a quick, plain-language explanation of what it does with its inputs, written by Claude.",
-  "version": "0.5.0",
+  "displayName": "Quack: your nerdy code buddy",
+  "description": "Select a function and hover it. Quack, a friendly nerdy colleague powered by Claude, tells you in plain words what it does with its inputs.",
+  "version": "0.6.0",
   "publisher": "vaibhavbaswal95",
   "license": "MIT",
   "engines": {
@@ -17,7 +17,8 @@
     "hover",
     "ai",
     "claude",
-    "documentation"
+    "rubber duck",
+    "code explanation"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
@@ -31,28 +32,28 @@
     "commands": [
       {
         "command": "functionExplainer.explain",
-        "title": "Explain Function at Cursor",
-        "category": "Function Explainer"
+        "title": "Explain This Function",
+        "category": "Quack"
       },
       {
         "command": "functionExplainer.chooseModel",
         "title": "Choose Model",
-        "category": "Function Explainer"
+        "category": "Quack"
       },
       {
         "command": "functionExplainer.setApiKey",
         "title": "Set Anthropic API Key",
-        "category": "Function Explainer"
+        "category": "Quack"
       },
       {
         "command": "functionExplainer.clearCache",
-        "title": "Clear Cached Explanations",
-        "category": "Function Explainer"
+        "title": "Forget Cached Explanations",
+        "category": "Quack"
       },
       {
         "command": "functionExplainer.refresh",
         "title": "Refresh Explanation",
-        "category": "Function Explainer",
+        "category": "Quack",
         "enablement": "false"
       }
     ],
@@ -80,12 +81,12 @@
       }
     ],
     "configuration": {
-      "title": "Function Explainer",
+      "title": "Quack",
       "properties": {
         "functionExplainer.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Show explanations in hover popups."
+          "description": "Show Quack's explanations in hover popups."
         },
         "functionExplainer.trigger": {
           "type": "string",
@@ -133,7 +134,7 @@
             "Older Opus. $5 in / $25 out per million tokens.",
             "Older Haiku. $1 in / $5 out per million tokens."
           ],
-          "markdownDescription": "Claude model used for explanations. Prices are per million tokens and are used for the cost shown in the popup. To pick from every model your API key can use, run **Function Explainer: Choose Model**."
+          "markdownDescription": "Claude model Quack uses. Prices are per million tokens and are used for the cost shown in the popup. To pick from every model your API key can use, run **Quack: Choose Model**."
         },
         "functionExplainer.effort": {
           "type": "string",
@@ -161,7 +162,7 @@
         "functionExplainer.apiKey": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Anthropic API key. Prefer the **Function Explainer: Set Anthropic API Key** command, which keeps the key in secret storage. If both are empty, `ANTHROPIC_API_KEY` from the environment is used."
+          "markdownDescription": "Anthropic API key. Prefer the **Quack: Set Anthropic API Key** command, which keeps the key in secret storage. If both are empty, `ANTHROPIC_API_KEY` from the environment is used."
         },
         "functionExplainer.style": {
           "type": "string",
@@ -175,6 +176,11 @@
             "Plain text, matching VS Code's own hovers."
           ],
           "description": "How the explanation popup looks."
+        },
+        "functionExplainer.asides": {
+          "type": "boolean",
+          "default": true,
+          "description": "Let Quack add an occasional one-line \"Quack's take\" when a function has a neat trick or a hidden risk."
         }
       }
     }
@@ -200,5 +206,10 @@
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
+  },
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#1E1B4B",
+    "theme": "dark"
   }
 }

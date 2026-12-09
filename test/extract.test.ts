@@ -128,7 +128,7 @@ test("cache: LRU eviction and persistence", () => {
 
 test("cache key ignores whitespace-only changes but not code changes", () => {
   const e = new Explainer(new ExplanationCache(undefined), async () => undefined);
-  const s = { model: "m", effort: "low" as const, maxTokens: 100 };
+  const s = { model: "m", effort: "low" as const, maxTokens: 100, asides: true };
   const base = { name: "f", language: "python", fileName: "a.py" };
   const k1 = e.cacheKey({ ...base, code: "def f(x):\n    return x" }, s);
   const k2 = e.cacheKey({ ...base, code: "def f(x):\n\n        return x  " }, s);
